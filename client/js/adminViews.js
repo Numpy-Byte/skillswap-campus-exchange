@@ -6,7 +6,8 @@ window.AdminViews = {
     ['exchanges', '4. Exchanges'],
     ['issues', '5. Issues & Disputes'],
     ['credits', '6. Credit Ledger'],
-    ['settings', '7. Audit & Settings'],
+    ['earn', '7. Earn Credits'],
+    ['settings', '8. Audit & Settings'],
   ],
 
   shell(active, bodyHtml, ledgerOk = true) {
@@ -41,6 +42,7 @@ window.AdminViews = {
       if (section === 'exchanges') return await AdminViews.renderExchanges();
       if (section === 'issues') return await AdminViews.renderIssues();
       if (section === 'credits') return await AdminViews.renderCredits();
+      if (section === 'earn') return await AdminViews.renderEarn();
       if (section === 'settings') return await AdminViews.renderSettings();
       return await AdminViews.renderOverview();
     } catch (err) { UI.toast(err.message, 'error'); }
@@ -283,8 +285,8 @@ window.AdminViews = {
               <tr>
                 <td>${UI.fmtDateTime(t.created_at)}</td>
                 <td><strong>${UI.esc(t.full_name)}</strong></td>
-                <td><span class="badge badge-blue">${UI.esc(t.type)}</span></td>
-                <td>${UI.esc(t.description)}</td>
+                <td><span class="badge ${t.type === 'Earned' ? 'badge-emerald' : (t.type === 'Hold' ? 'badge-amber' : 'badge-blue')}">${UI.esc(t.type)}</span></td>
+                <td>${UI.esc(t.description)} ${t.submission_code ? `(${UI.esc(t.submission_code)})` : ''}</td>
                 <td style="font-weight:800;color:${t.amount >= 0 ? 'var(--emerald-700)' : 'var(--red-600)'}">${t.amount > 0 ? '+' : ''}${t.amount} cr</td>
                 <td><strong>${t.balance_after} cr</strong></td>
               </tr>`).join('')}
@@ -339,6 +341,260 @@ window.AdminViews = {
           welcome_credits: parseInt(fd.welcome_credits, 10),
         });
         UI.toast('Platform settings saved.');
+      } catch (err) { UI.toast(err.message, 'error'); }
+    };
+  },
+
+  earnSubTab: 'submissions',
+  earnSubFilter: 'pending_review',
+  _activitiesMap: {},
+
+  openActivityModalById(id) {
+    return AdminViews.openActivityModal(AdminViews._activitiesMap[id] || null);
+  },
+
+  async renderEarn() {
+    const [actsData, subsData] = await Promise.all([
+      API.get('/api/admin/earn/activities'),
+      API.get(`/api/admin/earn/submissions?status=${encodeURIComponent(AdminViews.earnSubFilter)}`),
+    ]);
+    const activities = actsData.activities || [];
+    AdminViews._activitiesMap = Object.fromEntries(activities.map(a => [a.activity_id, a]));
+    const submissions = subsData.submissions || [];
+    const pendingTotal = activities.reduce((acc, a) => acc + (a.pending_count || 0), 0);
+
+    const body = `
+      <div class="card">
+        <div class="flex-between mb-2">
+          <div>
+            <h3 style="margin:0;color:var(--navy-900)">Earn Credits Management</h3>
+            <span class="text-xs text-muted">Create activities, configure reward rules, and review student evidence submissions</span>
+          </div>
+          <button class="btn btn-emerald btn-sm" onclick="AdminViews.openActivityModal()">+ Create Activity</button>
+        </div>
+
+        <div class="filter-chips mb-2">
+          <button class="filter-chip ${AdminViews.earnSubTab === 'submissions' ? 'active' : ''}" onclick="AdminViews.earnSubTab='submissions';AdminViews.renderEarn()">
+            Submissions Queue ${pendingTotal ? `<span class="badge badge-amber" style="margin-left:4px">${pendingTotal}</span>` : ''}
+          </button>
+          <button class="filter-chip ${AdminViews.earnSubTab === 'activities' ? 'active' : ''}" onclick="AdminViews.earnSubTab='activities';AdminViews.renderEarn()">
+            Activities (${activities.length})
+          </button>
+        </div>
+
+        ${AdminViews.earnSubTab === 'submissions' ? `
+          <div class="flex mb-2">
+            <select class="input" style="max-width:220px" onchange="AdminViews.earnSubFilter=this.value;AdminViews.renderEarn()">
+              <option value="pending_review" ${AdminViews.earnSubFilter === 'pending_review' ? 'selected' : ''}>Pending Review</option>
+              <option value="approved" ${AdminViews.earnSubFilter === 'approved' ? 'selected' : ''}>Approved</option>
+              <option value="rejected" ${AdminViews.earnSubFilter === 'rejected' ? 'selected' : ''}>Rejected</option>
+              <option value="in_progress" ${AdminViews.earnSubFilter === 'in_progress' ? 'selected' : ''}>In Progress</option>
+              <option value="all" ${AdminViews.earnSubFilter === 'all' ? 'selected' : ''}>All Submissions</option>
+            </select>
+          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Code</th><th>Student</th><th>Activity</th><th>Evidence</th><th>Reward</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>
+              ${submissions.map(s => `
+                <tr>
+                  <td><strong>${UI.esc(s.submission_code)}</strong></td>
+                  <td>
+                    <div style="font-weight:700">${UI.esc(s.student_name)}</div>
+                    <div class="text-xs text-muted">${UI.esc(s.student_email)}</div>
+                  </td>
+                  <td>
+                    <div style="font-weight:700">${UI.esc(s.activity_title)}</div>
+                    <div class="text-xs text-muted">${UI.esc(s.category)} &middot; ${s.participation_type === 'one_time' ? 'One-Time' : 'Repeatable'}</div>
+                  </td>
+                  <td style="max-width:260px">
+                    <div class="text-xs text-sec">${UI.esc((s.evidence_text || '—').slice(0, 110))}${(s.evidence_text || '').length > 110 ? '...' : ''}</div>
+                    ${s.evidence_url ? `<a href="${UI.esc(s.evidence_url)}" target="_blank" class="text-xs">View file (${UI.esc(s.evidence_file_name || 'attachment')}) &nearr;</a>` : ''}
+                    ${s.rejection_reason ? `<div class="text-xs" style="color:var(--red-600)">Rejected: ${UI.esc(s.rejection_reason)}</div>` : ''}
+                  </td>
+                  <td><strong>+${s.credit_reward} cr</strong></td>
+                  <td>${UI.statusBadge(s.status)}</td>
+                  <td>
+                    ${s.status === 'pending_review' ? `
+                      <div class="flex">
+                        <button class="btn btn-emerald btn-sm" onclick="AdminViews.approveSubmission('${s.submission_id}')">Approve</button>
+                        <button class="btn btn-danger btn-sm" onclick="AdminViews.rejectSubmission('${s.submission_id}', '${UI.esc(s.submission_code)}')">Reject</button>
+                      </div>` : `<span class="text-xs text-muted">${s.reviewer_name ? `By ${UI.esc(s.reviewer_name)}` : '—'}</span>`}
+                  </td>
+                </tr>`).join('') || '<tr><td colspan="7" class="text-muted">No submissions found for this filter.</td></tr>'}
+            </tbody>
+          </table></div>
+        ` : `
+          <div class="table-wrap"><table>
+            <thead><tr><th>Activity</th><th>Category</th><th>Reward</th><th>Type &amp; Limits</th><th>Pending / Approved</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>
+              ${activities.map(a => `
+                <tr>
+                  <td><strong>${UI.esc(a.title)}</strong><div class="text-xs text-muted">${a.deadline_at ? `Due ${UI.fmtDate(a.deadline_at)}` : 'No deadline'}</div></td>
+                  <td>${UI.esc(a.category)}</td>
+                  <td><strong>+${a.credit_reward} cr</strong></td>
+                  <td class="text-xs">
+                    ${a.participation_type === 'one_time' ? 'One-Time' : `Repeatable${a.max_completions ? ` (max ${a.max_completions})` : ''}${a.period_limit_count ? ` · ${a.period_limit_count}/${a.period_limit_unit}` : ''}${a.cooldown_hours ? ` · ${a.cooldown_hours}h cd` : ''}`}
+                  </td>
+                  <td><span class="badge badge-amber">${a.pending_count} pending</span> <span class="badge badge-emerald">${a.approved_count} approved</span></td>
+                  <td>${UI.statusBadge(a.status)}</td>
+                  <td>
+                    <div class="flex">
+                      <button class="btn btn-secondary btn-sm" onclick="AdminViews.openActivityModalById('${a.activity_id}')">Edit</button>
+                      ${a.status !== 'published' ? `<button class="btn btn-emerald btn-sm" onclick="AdminViews.setActivityStatus('${a.activity_id}','published')">Publish</button>` : `<button class="btn btn-secondary btn-sm" onclick="AdminViews.setActivityStatus('${a.activity_id}','inactive')">Deactivate</button>`}
+                      ${a.status !== 'archived' ? `<button class="btn btn-danger btn-sm" onclick="AdminViews.setActivityStatus('${a.activity_id}','archived')">Archive</button>` : ''}
+                    </div>
+                  </td>
+                </tr>`).join('') || '<tr><td colspan="7" class="text-muted">No activities created yet.</td></tr>'}
+            </tbody>
+          </table></div>
+        `}
+      </div>`;
+    App.setMain(AdminViews.shell('earn', body));
+  },
+
+  openActivityModal(act = null) {
+    const isEdit = Boolean(act);
+    const pType = act?.participation_type || 'one_time';
+    UI.openModal(isEdit ? `Edit Activity — ${act.title}` : 'Create Earn Credits Activity', `
+      <form id="admin-activity-form" class="stack">
+        <div class="grid grid-2">
+          <div>
+            <label class="form-label">Activity Title *</label>
+            <input class="input" name="title" required value="${UI.esc(act?.title || '')}" placeholder="e.g., Python Fundamentals Course" />
+          </div>
+          <div>
+            <label class="form-label">Category *</label>
+            <input class="input" name="category" required value="${UI.esc(act?.category || 'Online Courses')}" placeholder="Online Courses, Campus Volunteering..." />
+          </div>
+        </div>
+        <div>
+          <label class="form-label">Description *</label>
+          <textarea class="input" name="description" rows="3" required>${UI.esc(act?.description || '')}</textarea>
+        </div>
+        <div>
+          <label class="form-label">Step-by-step Instructions</label>
+          <textarea class="input" name="instructions" rows="3">${UI.esc(act?.instructions || '')}</textarea>
+        </div>
+        <div class="grid grid-3">
+          <div>
+            <label class="form-label">Credit Reward *</label>
+            <input class="input" type="number" name="creditReward" min="1" max="5000" required value="${act?.credit_reward || 20}" />
+          </div>
+          <div>
+            <label class="form-label">Participation Type</label>
+            <select class="input" name="participationType" id="act-ptype">
+              <option value="one_time" ${pType === 'one_time' ? 'selected' : ''}>One-Time</option>
+              <option value="repeatable" ${pType === 'repeatable' ? 'selected' : ''}>Repeatable</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Status</label>
+            <select class="input" name="status">
+              <option value="published" ${(act?.status || 'published') === 'published' ? 'selected' : ''}>Published</option>
+              <option value="draft" ${act?.status === 'draft' ? 'selected' : ''}>Draft</option>
+              <option value="inactive" ${act?.status === 'inactive' ? 'selected' : ''}>Inactive</option>
+            </select>
+          </div>
+        </div>
+        <div id="repeat-rules" class="grid grid-3 ${pType === 'one_time' ? 'hidden' : ''}">
+          <div>
+            <label class="form-label">Max Completions</label>
+            <input class="input" type="number" name="maxCompletions" min="1" value="${act?.max_completions ?? ''}" placeholder="Unlimited" />
+          </div>
+          <div>
+            <label class="form-label">Period Limit Count</label>
+            <input class="input" type="number" name="periodLimitCount" min="1" value="${act?.period_limit_count ?? ''}" placeholder="e.g. 1" />
+          </div>
+          <div>
+            <label class="form-label">Period Unit</label>
+            <select class="input" name="periodLimitUnit">
+              <option value="">None</option>
+              <option value="day" ${act?.period_limit_unit === 'day' ? 'selected' : ''}>Per Day</option>
+              <option value="week" ${act?.period_limit_unit === 'week' ? 'selected' : ''}>Per Week</option>
+              <option value="month" ${act?.period_limit_unit === 'month' ? 'selected' : ''}>Per Month</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Cooldown (Hours)</label>
+            <input class="input" type="number" name="cooldownHours" min="0" value="${act?.cooldown_hours ?? 0}" />
+          </div>
+        </div>
+        <div class="grid grid-2">
+          <div>
+            <label class="form-label">Deadline (optional)</label>
+            <input class="input" type="date" name="deadlineAt" value="${act?.deadline_at ? String(act.deadline_at).slice(0, 10) : ''}" />
+          </div>
+          <div>
+            <label class="form-label">Activity Image (optional)</label>
+            <input class="input" type="file" name="image" accept=".jpg,.jpeg,.png" />
+          </div>
+        </div>
+        <label class="flex text-sm"><input type="checkbox" name="evidenceRequired" ${act ? (act.evidence_required ? 'checked' : '') : 'checked'} /> Require completion evidence from students</label>
+        <div>
+          <label class="form-label">Evidence Instructions</label>
+          <input class="input" name="evidenceInstructions" value="${UI.esc(act?.evidence_instructions || 'Upload a certificate, screenshot, or photo and add a brief summary.')}" />
+        </div>
+        <div class="flex" style="justify-content:flex-end">
+          <button class="btn btn-secondary" type="button" onclick="UI.closeModal()">Cancel</button>
+          <button class="btn btn-emerald" type="submit">${isEdit ? 'Save Changes' : 'Create Activity'}</button>
+        </div>
+      </form>
+    `);
+    const pSel = document.getElementById('act-ptype');
+    pSel.onchange = () => document.getElementById('repeat-rules').classList.toggle('hidden', pSel.value === 'one_time');
+    document.getElementById('admin-activity-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const fd = new FormData(f);
+      fd.set('evidenceRequired', f.evidenceRequired.checked ? 'true' : 'false');
+      try {
+        if (isEdit) await API.patch(`/api/admin/earn/activities/${act.activity_id}`, fd);
+        else await API.post('/api/admin/earn/activities', fd);
+        UI.closeModal();
+        UI.toast(isEdit ? 'Activity updated.' : 'Activity created.');
+        AdminViews.earnSubTab = 'activities';
+        AdminViews.renderEarn();
+      } catch (err) { UI.toast(err.message, 'error'); }
+    };
+  },
+
+  async setActivityStatus(id, status) {
+    try {
+      await API.patch(`/api/admin/earn/activities/${id}/status`, { status });
+      UI.toast(`Activity updated to ${status}.`);
+      AdminViews.renderEarn();
+    } catch (err) { UI.toast(err.message, 'error'); }
+  },
+
+  async approveSubmission(id) {
+    try {
+      const res = await API.post(`/api/admin/earn/submissions/${id}/approve`, {});
+      UI.toast(res.message || 'Approved and credits awarded!');
+      await App.refreshMe();
+      AdminViews.renderEarn();
+    } catch (err) { UI.toast(err.message, 'error'); }
+  },
+
+  rejectSubmission(id, code) {
+    UI.openModal(`Reject Submission ${code}`, `
+      <form id="reject-sub-form" class="stack">
+        <div>
+          <label class="form-label">Rejection Reason (min 5 chars) *</label>
+          <textarea class="input" name="rejectionReason" rows="3" required minlength="5" placeholder="Explain what was missing or needs correction so the student can resubmit..."></textarea>
+        </div>
+        <div class="flex" style="justify-content:flex-end">
+          <button class="btn btn-secondary" type="button" onclick="UI.closeModal()">Cancel</button>
+          <button class="btn btn-danger" type="submit">Reject Submission</button>
+        </div>
+      </form>
+    `);
+    document.getElementById('reject-sub-form').onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await API.post(`/api/admin/earn/submissions/${id}/reject`, { rejectionReason: e.target.rejectionReason.value });
+        UI.closeModal();
+        UI.toast('Submission rejected.');
+        AdminViews.renderEarn();
       } catch (err) { UI.toast(err.message, 'error'); }
     };
   },

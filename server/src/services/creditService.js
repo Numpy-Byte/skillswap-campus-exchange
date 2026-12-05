@@ -84,6 +84,24 @@ async function adminAdjustCredits(client, { adminId, userId, amount, reason }) {
   )).rows[0];
 }
 
+async function awardActivityCredits(client, { studentId, submissionId, activityTitle, amount, adminId }) {
+  if (!Number.isInteger(amount) || amount <= 0) throw new CreditError('Reward amount must be a positive integer');
+  const dup = await client.query(
+    `SELECT txn_id FROM credit_transactions WHERE earn_submission_id = $1 AND type = 'Earned'`,
+    [submissionId]
+  );
+  if (dup.rows.length) throw new CreditError('Credits have already been awarded for this submission', 409, 'DUPLICATE_REWARD');
+  const u = await client.query(`SELECT credit_balance FROM users WHERE user_id = $1 FOR UPDATE`, [studentId]);
+  if (!u.rows.length) throw new CreditError('Student not found', 404);
+  const newBal = u.rows[0].credit_balance + amount;
+  await client.query(`UPDATE users SET credit_balance = $1, updated_at = NOW() WHERE user_id = $2`, [newBal, studentId]);
+  return (await client.query(
+    `INSERT INTO credit_transactions (user_id, request_id, earn_submission_id, type, amount, balance_after, description, created_by)
+     VALUES ($1, NULL, $2, 'Earned', $3, $4, $5, $6) RETURNING *`,
+    [studentId, submissionId, amount, newBal, `Earned ${amount} credits – ${activityTitle}`, adminId || null]
+  )).rows[0];
+}
+
 async function reconcileLedger(clientOrPool) {
   const res = await clientOrPool.query(`
     SELECT u.user_id, u.full_name, u.university_email, u.credit_balance AS stored_balance,
@@ -96,4 +114,4 @@ async function reconcileLedger(clientOrPool) {
   return { consistent: res.rows.length === 0, discrepancyCount: res.rows.length, discrepancies: res.rows };
 }
 
-module.exports = { CreditError, grantWelcomeBonus, holdCredits, releaseCredits, refundCredits, adminAdjustCredits, reconcileLedger };
+module.exports = { CreditError, grantWelcomeBonus, holdCredits, releaseCredits, refundCredits, adminAdjustCredits, awardActivityCredits, reconcileLedger };

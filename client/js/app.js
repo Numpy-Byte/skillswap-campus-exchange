@@ -35,6 +35,7 @@ window.App = {
           <button class="nav-link ${['create','edit'].includes(route) ? 'active' : ''}" onclick="App.go('create')">Post Listing</button>
           <button class="nav-link ${['requests','exchange'].includes(route) ? 'active' : ''}" onclick="App.go('requests')">My Requests</button>
           <button class="nav-link ${route === 'profile' ? 'active' : ''}" onclick="App.go('profile')">Profile</button>
+          <button class="nav-link ${route === 'earn' ? 'active' : ''}" onclick="App.go('earn')">Earn Credits</button>
           ${u.role === 'admin' ? `<button class="nav-link admin-link ${route === 'admin' ? 'active' : ''}" onclick="App.go('admin')">Admin</button>` : ''}
         </nav>
         <div class="topbar-right">
@@ -123,6 +124,7 @@ window.App = {
     if (page === 'requests') return StudentViews.renderRequests(query);
     if (page === 'exchange' && param) return StudentViews.renderExchangeDetail(param);
     if (page === 'profile') return StudentViews.renderProfile(param);
+    if (page === 'earn') return EarnViews.render(param, query);
     if (page === 'admin') return AdminViews.render(param || 'overview');
     return StudentViews.renderHome();
   },

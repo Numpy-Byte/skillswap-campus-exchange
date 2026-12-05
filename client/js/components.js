@@ -19,14 +19,30 @@ window.UI = {
   },
   statusBadge(s) {
     const map = {
-      active: 'badge-emerald', complete: 'badge-emerald', resolved: 'badge-emerald', verified: 'badge-emerald',
-      accepted: 'badge-blue', borrowed: 'badge-blue',
-      pending: 'badge-amber', returned: 'badge-amber', in_review: 'badge-amber', hidden: 'badge-amber',
-      open: 'badge-red', declined: 'badge-red', removed: 'badge-red', suspended: 'badge-red',
-      cancelled: 'badge-gray', paused: 'badge-gray', rejected: 'badge-gray',
+      active: 'badge-emerald', complete: 'badge-emerald', completed: 'badge-emerald', approved: 'badge-emerald', published: 'badge-emerald', resolved: 'badge-emerald', verified: 'badge-emerald',
+      accepted: 'badge-blue', borrowed: 'badge-blue', in_progress: 'badge-blue',
+      pending: 'badge-amber', pending_review: 'badge-amber', returned: 'badge-amber', in_review: 'badge-amber', hidden: 'badge-amber', inactive: 'badge-amber',
+      open: 'badge-red', declined: 'badge-red', removed: 'badge-red', suspended: 'badge-red', rejected: 'badge-red',
+      cancelled: 'badge-gray', paused: 'badge-gray', not_started: 'badge-gray', draft: 'badge-gray', archived: 'badge-gray',
     };
-    const label = String(s || '').replace('_', ' ').replace(/^\w/, c => c.toUpperCase());
+    const label = String(s || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
     return `<span class="badge ${map[s] || 'badge-gray'}">${UI.esc(label)}</span>`;
+  },
+  earnActivitySvg(category = '', title = '') {
+    const t = `${category} ${title}`.toLowerCase();
+    if (t.includes('course') || t.includes('python') || t.includes('mooc')) {
+      return `<svg width="64" height="64" viewBox="0 0 84 84" fill="none"><rect x="12" y="18" width="60" height="48" rx="12" fill="#102b55"/><path d="M24 34l18-8 18 8-18 8-18-8z" fill="#1768d2"/><path d="M30 40v11c0 3 5.4 6 12 6s12-3 12-6V40" stroke="#10a77a" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="46" r="3" fill="#b9e7d6"/></svg>`;
+    }
+    if (t.includes('volunteer')) {
+      return `<svg width="64" height="64" viewBox="0 0 84 84" fill="none"><rect x="14" y="16" width="56" height="52" rx="14" fill="#e8f7f1" stroke="#b9e7d6" stroke-width="2"/><path d="M42 58s-15-9.5-15-20.5a8.5 8.5 0 0 1 15-5.4 8.5 8.5 0 0 1 15 5.4C57 48.5 42 58 42 58z" fill="#087c5d"/></svg>`;
+    }
+    if (t.includes('workshop') || t.includes('seminar')) {
+      return `<svg width="64" height="64" viewBox="0 0 84 84" fill="none"><rect x="12" y="16" width="60" height="44" rx="10" fill="#102b55"/><rect x="20" y="24" width="44" height="24" rx="5" fill="#1768d2"/><path d="M32 66h20M42 60v6" stroke="#102b55" stroke-width="3.5" stroke-linecap="round"/><circle cx="34" cy="36" r="4" fill="#10a77a"/><path d="M42 33h14M42 39h10" stroke="#cfe1f7" stroke-width="2.6" stroke-linecap="round"/></svg>`;
+    }
+    if (t.includes('challenge') || t.includes('coding')) {
+      return `<svg width="64" height="64" viewBox="0 0 84 84" fill="none"><rect x="14" y="16" width="56" height="52" rx="12" fill="#102b55"/><path d="M31 35l-8 7 8 7M53 35l8 7-8 7M45 31l-6 22" stroke="#10a77a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    }
+    return `<svg width="64" height="64" viewBox="0 0 84 84" fill="none"><rect x="14" y="16" width="56" height="52" rx="12" fill="#e9f2ff" stroke="#cfe1f7" stroke-width="2"/><circle cx="42" cy="36" r="10" fill="#1768d2"/><path d="M26 56c3-7 9-10 16-10s13 3 16 10" stroke="#102b55" stroke-width="3.5" stroke-linecap="round"/></svg>`;
   },
   listingVisualSvg(title = '', category = '', type = 'asset') {
     const t = `${title} ${category}`.toLowerCase();

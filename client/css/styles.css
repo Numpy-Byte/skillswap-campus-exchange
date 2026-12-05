@@ -482,9 +482,28 @@ tbody tr:hover { background: #f9fbfd; }
   z-index: 80; display: grid; place-items: center; padding: 18px;
 }
 .modal {
-  background: var(--surface); border-radius: var(--radius-lg); width: 100%; max-width: 520px;
+  background: var(--surface); border-radius: var(--radius-lg); width: 100%; max-width: 560px;
   max-height: 90vh; overflow-y: auto; padding: 26px; box-shadow: var(--shadow-lg);
 }
+.earn-card { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+.earn-card-top { display: flex; gap: 14px; align-items: flex-start; }
+.earn-thumb {
+  width: 68px; height: 68px; border-radius: 14px; background: var(--surface-tint);
+  border: 1px solid var(--border-strong); display: grid; place-items: center; flex-shrink: 0; overflow: hidden;
+}
+.earn-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.earn-reward-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: var(--emerald-soft); color: var(--emerald-700); border: 1px solid var(--emerald-border);
+  padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
+}
+.filter-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter-chip {
+  padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-secondary); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.filter-chip:hover { border-color: var(--blue-600); color: var(--navy-900); }
+.filter-chip.active { background: var(--blue-soft); border-color: var(--blue-border); color: var(--blue-600); }
 .toast-root { position: fixed; bottom: 22px; right: 22px; z-index: 100; display: flex; flex-direction: column; gap: 8px; }
 .toast {
   background: var(--navy-900); color: #fff; padding: 12px 18px; border-radius: 11px;

@@ -23,4 +23,24 @@ const uploadListingPhoto = multer({
     cb(null, true);
   },
 });
-module.exports = { uploadListingPhoto, uploadDir };
+const EVIDENCE_MIME = new Set(['image/jpeg', 'image/png', 'application/pdf']);
+const EVIDENCE_EXT = new Set(['.jpg', '.jpeg', '.png', '.pdf']);
+const uploadEvidence = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, uploadDir),
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname || '').toLowerCase();
+      cb(null, `evidence-${uuidv4()}${EVIDENCE_EXT.has(ext) ? ext : '.jpg'}`);
+    },
+  }),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (!EVIDENCE_MIME.has(file.mimetype) || !EVIDENCE_EXT.has(ext)) {
+      const err = new Error('Use a JPG, PNG, or PDF up to 10 MB'); err.statusCode = 400; return cb(err);
+    }
+    cb(null, true);
+  },
+});
+
+module.exports = { uploadListingPhoto, uploadEvidence, uploadDir };

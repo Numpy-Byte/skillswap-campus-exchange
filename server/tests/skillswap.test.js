@@ -84,4 +84,64 @@ describe('SkillSwap Full-Stack Integration Tests', () => {
     const health = await request(app).get('/api/admin/overview').set('Cookie', adminCookie);
     expect(health.body.ledgerHealth.consistent).toBe(true);
   });
+
+  test('Earn Credits: admin creates activity, student submits evidence, admin approves & ledger reconciles', async () => {
+    const createAct = await request(app).post('/api/admin/earn/activities').set('Cookie', adminCookie).send({
+      title: 'QA Python Workshop',
+      category: 'Workshops',
+      description: 'Attend the automated QA Python workshop and submit proof.',
+      creditReward: 20,
+      participationType: 'one_time',
+      evidenceRequired: true,
+      status: 'published',
+    });
+    expect(createAct.status).toBe(201);
+    const activityId = createAct.body.activity.activity_id;
+
+    // Student blocked from admin earn endpoints
+    const forbidden = await request(app).get('/api/admin/earn/activities').set('Cookie', studentCookie);
+    expect(forbidden.status).toBe(403);
+
+    const beforeProfile = await request(app).get('/api/profile').set('Cookie', studentCookie);
+    const startBal = beforeProfile.body.profile.creditBalance;
+
+    // Student submits evidence -> pending_review, balance unchanged
+    const subRes = await request(app).post(`/api/earn/activities/${activityId}/submit`).set('Cookie', studentCookie).send({
+      evidenceText: 'Attended the full QA Python Workshop and completed the lab.',
+    });
+    expect(subRes.status).toBe(201);
+    expect(subRes.body.submission.status).toBe('pending_review');
+    const submissionId = subRes.body.submission.submission_id;
+
+    const afterSubProfile = await request(app).get('/api/profile').set('Cookie', studentCookie);
+    expect(afterSubProfile.body.profile.creditBalance).toBe(startBal);
+
+    // Admin approves -> +20 credits awarded atomically
+    const appRes = await request(app).post(`/api/admin/earn/submissions/${submissionId}/approve`).set('Cookie', adminCookie);
+    expect(appRes.status).toBe(200);
+    expect(appRes.body.submission.status).toBe('approved');
+    expect(appRes.body.submission.credits_awarded).toBe(20);
+
+    const afterApproveProfile = await request(app).get('/api/profile').set('Cookie', studentCookie);
+    expect(afterApproveProfile.body.profile.creditBalance).toBe(startBal + 20);
+
+    // Duplicate approval blocked (409)
+    const dupApp = await request(app).post(`/api/admin/earn/submissions/${submissionId}/approve`).set('Cookie', adminCookie);
+    expect(dupApp.status).toBe(409);
+
+    // One-time activity cannot be claimed again
+    const dupSub = await request(app).post(`/api/earn/activities/${activityId}/submit`).set('Cookie', studentCookie).send({
+      evidenceText: 'Trying to claim the same one-time workshop again.',
+    });
+    expect(dupSub.status).toBe(409);
+
+    // Appears in Profile -> Credit History
+    const creditsRes = await request(app).get('/api/profile/credits').set('Cookie', studentCookie);
+    expect(creditsRes.status).toBe(200);
+    expect(creditsRes.body.transactions.some(t => t.type === 'Earned' && t.amount === 20 && t.description.includes('QA Python Workshop'))).toBe(true);
+
+    // Ledger still 100% reconciled
+    const health = await request(app).get('/api/admin/overview').set('Cookie', adminCookie);
+    expect(health.body.ledgerHealth.consistent).toBe(true);
+  });
 });

@@ -241,7 +241,7 @@ window.StudentViews = {
 
         <section class="mb-3">
           <h3 style="margin:0 0 12px;color:var(--navy-900);font-size:16px">Quick actions</h3>
-          <div class="grid grid-3">
+          <div class="grid grid-4">
             <button class="quick-action" onclick="App.go('browse')">
               <div class="qa-icon">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
@@ -267,6 +267,15 @@ window.StudentViews = {
               <div>
                 <div style="font-weight:800;color:var(--navy-900)">Requests ${data.pendingIncoming ? `<span class="badge badge-amber" style="margin-left:4px">${data.pendingIncoming} new</span>` : ''}</div>
                 <div class="text-xs text-muted">Track pickups &amp; handovers</div>
+              </div>
+            </button>
+            <button class="quick-action" onclick="App.go('earn')">
+              <div class="qa-icon emerald">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              </div>
+              <div>
+                <div style="font-weight:800;color:var(--navy-900)">Earn Credits</div>
+                <div class="text-xs text-muted">Courses, volunteering &amp; more</div>
               </div>
             </button>
           </div>
@@ -1050,8 +1059,8 @@ window.StudentViews = {
                 ${ch.transactions.map(t => `
                   <tr>
                     <td>${UI.fmtDateTime(t.created_at)}</td>
-                    <td><span class="badge badge-blue">${UI.esc(t.type)}</span></td>
-                    <td>${UI.esc(t.description)} ${t.transaction_code ? `(${UI.esc(t.transaction_code)})` : ''}</td>
+                    <td><span class="badge ${t.type === 'Earned' ? 'badge-emerald' : (t.type === 'Hold' ? 'badge-amber' : 'badge-blue')}">${UI.esc(t.type)}</span></td>
+                    <td>${UI.esc(t.description)} ${t.transaction_code ? `(${UI.esc(t.transaction_code)})` : (t.submission_code ? `(${UI.esc(t.submission_code)})` : '')}</td>
                     <td style="font-weight:800;color:${t.amount >= 0 ? 'var(--emerald-700)' : 'var(--red-600)'}">${t.amount > 0 ? '+' : ''}${t.amount}</td>
                     <td><strong>${t.balance_after} cr</strong></td>
                   </tr>`).join('') || '<tr><td colspan="5" class="text-muted">No credit transactions yet.</td></tr>'}

@@ -24,7 +24,13 @@ router.patch('/', requireAuth, async (req, res, next) => {
 router.get('/credits', requireAuth, async (req, res, next) => {
   try {
     const [txns, held] = await Promise.all([
-      db.query(`SELECT ct.*, er.transaction_code, l.title AS listing_title FROM credit_transactions ct LEFT JOIN exchange_requests er ON er.request_id = ct.request_id LEFT JOIN listings l ON l.listing_id = er.listing_id WHERE ct.user_id = $1 ORDER BY ct.created_at DESC`, [req.user.user_id]),
+      db.query(`SELECT ct.*, er.transaction_code, l.title AS listing_title, asub.submission_code, ea.title AS activity_title
+                FROM credit_transactions ct
+                LEFT JOIN exchange_requests er ON er.request_id = ct.request_id
+                LEFT JOIN listings l ON l.listing_id = er.listing_id
+                LEFT JOIN activity_submissions asub ON asub.submission_id = ct.earn_submission_id
+                LEFT JOIN earn_activities ea ON ea.activity_id = asub.activity_id
+                WHERE ct.user_id = $1 ORDER BY ct.created_at DESC`, [req.user.user_id]),
       db.query(`SELECT COALESCE(SUM(credit_value),0)::INTEGER AS held FROM exchange_requests WHERE borrower_id = $1 AND status IN ('accepted','borrowed','returned')`, [req.user.user_id]),
     ]);
     res.json({ availableBalance: req.user.credit_balance, heldCredits: held.rows[0].held, transactions: txns.rows });
